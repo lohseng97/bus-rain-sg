@@ -8,7 +8,7 @@ Open it at a stop (GPS or type the stop number) and it shows the bus arrivals pl
 - ⚠️ **Rain in about N min**: the rain's motion, estimated from the last 3 radar frames, brings it within 1 km in the next 15 minutes
 - 🌤️ **Dry**: neither of the above
 
-It also shows a small radar crop around the stop, how old the radar frame is, and NEA's 2-hour forecast as a softer "rain possible later" line.
+It also shows an interactive map (OneMap tiles, light or dark to match your phone) with the live radar overlaid, a dashed 1 km ring around the stop, and the neighbouring stops (tap one to switch). The verdict card shows how old the radar frame is, and NEA's 2-hour forecast appears as a softer "rain possible later" line.
 
 ## Who it's for
 
@@ -22,6 +22,7 @@ A regular commuter who takes the same few stops every day and doesn't want to op
 | data.gov.sg: Weather Radar Images (NEA, **beta**) | "Rain now" and rain motion |
 | data.gov.sg: 2-hour Weather Forecast (NEA) | Forecast line, and a fallback if radar is unavailable |
 | [busrouter.sg stop list](https://data.busrouter.sg/v1/stops.json) | Stop names and coordinates |
+| [OneMap](https://www.onemap.gov.sg) tiles (© Singapore Land Authority) + [Leaflet](https://leafletjs.com) (from cdnjs) | Base map |
 
 ## How the rain verdict works
 
