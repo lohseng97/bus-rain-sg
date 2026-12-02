@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5fff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bus & Rain">
+<title>Bus & Rain SG</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#14181f;--mute:#667085;--line:#e3e7ef;--accent:#0b5fff;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--rain:#1d4ed8;--rainbg:#e0ebff}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--ink:#e6edf3;--mute:#8b96a5;--line:#2a313c;--accent:#5b9bff;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--rain:#93c5fd;--rainbg:#14274d}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:0 16px calc(24px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
+header{padding:calc(14px + env(safe-area-inset-top)) 0 8px;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:20px;margin:0}
+.tabs{display:flex;background:var(--line);border-radius:12px;padding:3px;margin:8px 0 12px}
+.tabs button{flex:1;border:0;background:transparent;color:var(--mute);padding:10px;border-radius:10px;font:inherit;font-weight:600}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.row{display:flex;gap:8px}
+input{flex:1;min-width:0;font:inherit;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.btn{border:0;background:var(--accent);color:#fff;font:inherit;font-weight:600;padding:12px 16px;border-radius:12px}
+.btn.ghost{background:var(--card);color:var(--accent);border:1px solid var(--line)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+.list{list-style:none;margin:8px 0 0;padding:0}
+.list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 4px;border-top:1px solid var(--line);cursor:pointer}
+.list li:first-child{border-top:0}
+.sub{color:var(--mute);font-size:13px}
+.code{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px}
+.verdict{border-radius:16px;padding:14px;margin:12px 0;background:var(--card);border:1px solid var(--line)}
+.verdict.rain{background:var(--rainbg);border-color:transparent;color:var(--rain)}
+.verdict.soon{background:#fff3d6;color:#92400e;border-color:transparent}
+@media (prefers-color-scheme:dark){.verdict.soon{background:#3a2a08;color:#fbbf24}}
+.cropcard{text-align:center}.cropcard canvas{width:100%;max-width:252px;border-radius:12px;image-rendering:pixelated;border:1px solid var(--line)}
+.verdict b{font-size:18px;display:block}
+.stophead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.star{border:0;background:none;font-size:26px;line-height:1;color:var(--mute);padding:0 4px}
+.star.on{color:#f5b301}
+.svc{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.svc:first-of-type{border-top:0}
+.no{min-width:56px;font-weight:800;font-size:20px;color:var(--accent)}
+.etas{display:flex;gap:8px;flex:1;justify-content:flex-end}
+.eta{text-align:center;min-width:54px;padding:6px 4px;border-radius:10px;background:var(--bg)}
+.eta b{font-size:18px;font-variant-numeric:tabular-nums;display:block}
+.eta small{font-size:11px;color:var(--mute)}
+.eta.na b{color:var(--mute)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:3px}
+.SEA{background:var(--ok)}.SDA{background:var(--warn)}.LSD{background:var(--bad)}
+.msg{color:var(--mute);text-align:center;padding:18px 0}
+.err{color:var(--bad)}
+.foot{color:var(--mute);font-size:12px;text-align:center;margin-top:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px}
+</style>
+</head>
+<body>
+<header><h1>🚌 Bus &amp; Rain SG</h1><span class="sub" id="upd"></span></header>
+
+<div class="tabs" role="tablist">
+  <button role="tab" id="tabGps" aria-selected="true">📍 Near me</button>
+  <button role="tab" id="tabNum" aria-selected="false">🔢 Stop number</button>
+</div>
+
+<section id="paneGps">
+  <button class="btn" id="locate" style="width:100%">Find stops near me</button>
+  <ul class="list card" id="nearby" hidden></ul>
+</section>
+
+<section id="paneNum" hidden>
+  <form class="row" id="form">
+    <input id="q" inputmode="search" placeholder="Stop number or name, e.g. 83139" autocomplete="off">
+    <button class="btn" type="submit">Go</button>
+  </form>
+  <ul class="list card" id="results" hidden></ul>
+</section>
+
+<div id="favs" class="chips"></div>
+<div id="view"></div>
+<p class="foot">Bus data: arrivelah (LTA) · Weather: NEA via data.gov.sg · Refreshes every 20s</p>
+
+<script type="module">
+import {SIZE,FRAME_MIN,RADIUS_M,assess,maskFromRGBA,toPixel,pixelSizeM,inBounds,sgtString,compass,isRainText} from './lib.js';
+const $=s=>document.querySelector(s);
+const ARRIVE='https://arrivelah2.busrouter.sg/?id=';
+const STOPS_URL='https://data.busrouter.sg/v1/stops.json';
+const FORECAST_URL='https://api-open.data.gov.sg/v2/real-time/api/two-hr-forecast';
+let stops=null,forecast=null,current=null,timer=null;
+
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dist=(a,b,c,d)=>{const R=6371e3,t=Math.PI/180,x=(c-a)*t,y=(d-b)*t,h=Math.sin(x/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const stopInfo=id=>stops&&stops[id]?{id,lng:stops[id][0],lat:stops[id][1],name:stops[id][2],road:stops[id][3]}:{id,name:'Bus stop '+id,road:''};
+
+async function loadStops(){
+  if(stops)return;
+  stops=await (await fetch(STOPS_URL)).json();
+}
+async function loadForecast(){
+  try{
+    const d=(await (await fetch(FORECAST_URL)).json()).data;
+    forecast={areas:d.area_metadata,items:d.items[0].forecasts,valid:d.items[0].valid_period.text};
+  }catch{forecast=null}
+}
+function areaFor(s){
+  if(!forecast||s.lat==null)return null;
+  let best=null,bd=1e9;
+  for(const a of forecast.areas){const d=dist(s.lat,s.lng,a.label_location.latitude,a.label_location.longitude);if(d<bd){bd=d;best=a.name}}
+  const f=forecast.items.find(x=>x.area===best);
+  return f?{area:best,text:f.forecast,valid:forecast.valid}:null;
+}
+const isRain=t=>/rain|shower|thunder/i.test(t||'');
+const icon=t=>/thunder/i.test(t)?'⛈️':/rain|shower/i.test(t)?'🌧️':/cloud/i.test(t)?'⛅':/fair|sun|day/i.test(t)?'🌤️':/night/i.test(t)?'🌙':/haz/i.test(t)?'🌫️':'☁️';
+
+// ---------- radar ----------
+const RADAR_URL='https://api-open.data.gov.sg/v2/real-time/api/weather-radar-images/70km';
+const radar={frames:new Map(),bbox:null,latestTs:null,last:0,inflight:null};
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+const loadImg=url=>new Promise((res,rej)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=rej;i.src=url});
+async function getFrame(date){
+  const d=(await getJSON(RADAR_URL+(date?'?date='+date:''))).data;
+  const rec=d.records.slice().sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0];
+  radar.bbox=d.boundaryBox;
+  if(!radar.frames.has(rec.timestamp)){
+    const img=await loadImg(rec.image.url);
+    const c=document.createElement('canvas');c.width=c.height=SIZE;
+    const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,SIZE,SIZE);
+    radar.frames.set(rec.timestamp,{ts:Date.parse(rec.timestamp),img,mask:maskFromRGBA(x.getImageData(0,0,SIZE,SIZE).data)});
+  }
+  return rec.timestamp;
+}
+async function pollRadar(){
+  if(radar.inflight)return radar.inflight;
+  if(Date.now()-radar.last<60000&&radar.latestTs)return;
+  radar.inflight=(async()=>{
+    try{
+      const ts=await getFrame();radar.latestTs=ts;
+      const t=Date.parse(ts);
+      // sequential, not parallel: the data.gov.sg API rate-limits bursts (failures show up as CORS errors)
+      for(const k of [1,2]){
+        const d=sgtString(t-k*FRAME_MIN*60000);
+        if([...radar.frames.values()].some(f=>f.ts===t-k*FRAME_MIN*60000))continue;
+        try{await getFrame(d)}catch{await new Promise(r=>setTimeout(r,1200));try{await getFrame(d)}catch{}}
+      }
+      for(const k of [...radar.frames.keys()])if(t-radar.frames.get(k).ts>30*60000)radar.frames.delete(k);
+      radar.last=Date.now();
+    }catch(e){radar.latestTs=null}
+    finally{radar.inflight=null}
+  })();
+  return radar.inflight;
+}
+async function radarFor(s){
+  if(s.lat==null)return null;
+  await pollRadar();
+  if(!radar.latestTs||!radar.bbox||!inBounds(s.lat,s.lng,radar.bbox))return null;
+  const latest=radar.frames.get(radar.latestTs);if(!latest)return null;
+  // frames at t-10, t-5, t (skip any that failed to load)
+  const seq=[2,1,0].map(k=>[...radar.frames.values()].find(f=>f.ts===latest.ts-k*FRAME_MIN*60000)).filter(Boolean);
+  const res=assess(seq.map(f=>f.mask),s.lat,s.lng,radar.bbox);
+  return {...res,ageMin:Math.max(0,Math.round((Date.now()-latest.ts)/60000)),img:latest.img,frames:seq.length};
+}
+function drawCrop(canvas,s,img){
+  const half=22,bbox=radar.bbox,{x,y}=toPixel(s.lat,s.lng,bbox),px=pixelSizeM(bbox);
+  const c=canvas.getContext('2d'),W=canvas.width;
+  c.fillStyle=getComputedStyle(document.body).getPropertyValue('--bg');c.fillRect(0,0,W,W);
+  c.imageSmoothingEnabled=false;
+  const sx=x-half,sy=y-half;
+  c.drawImage(img,sx,sy,half*2,half*2,0,0,W,W);
+  const k=W/(half*2);
+  c.strokeStyle='#888';c.lineWidth=1.5;c.beginPath();c.ellipse(W/2,W/2,RADIUS_M/px.mx*k,RADIUS_M/px.my*k,0,0,7);c.stroke();
+  c.fillStyle='#0b5fff';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(W/2,W/2,5,0,7);c.fill();c.stroke();
+}
+
+const mins=ms=>ms==null?null:Math.round(ms/60000);
+
+function forecastVerdict(w,svcs){
+  const times=svcs.map(s=>s.next&&s.next.duration_ms!=null?mins(s.next.duration_ms):null).filter(m=>m!=null).sort((a,b)=>a-b);
+  const soon=times.length?times[0]:null;
+  const rain=w&&isRain(w.text);
+  let title,body;
+  if(rain){
+    title=soon!=null&&soon<=2?'Rain, but a bus is almost here':'Rain forecast — stay under shelter';
+    body=soon!=null?`First bus in ${soon<=0?'<1':soon} min. Rain expected ${w.valid} in ${w.area}.`:`Rain expected ${w.valid} in ${w.area}.`;
+  }else if(w){
+    title=soon!=null&&soon>=15?'Dry for now — you have time':'Dry — no rain expected';
+    body=soon!=null?`First bus in ${soon<=0?'<1':soon} min. ${w.text} in ${w.area}.`:`${w.text} in ${w.area}.`;
+  }else{title='Weather unavailable';body=soon!=null?`First bus in ${soon<=0?'<1':soon} min.`:''}
+  return `<div class="verdict ${rain?'rain':''}"><b>${w?icon(w.text)+' ':''}${esc(title)}</b>${esc(body)}</div>`;
+}
+
+function verdict(w,svcs,rad){
+  if(!rad)return forecastVerdict(w,svcs)+`<p class="sub" style="margin:-4px 4px 8px">Radar unavailable — using the 2-hour forecast only.</p>`;
+  const later=w&&isRainText(w.text)?`NEA forecast: ${w.text} in ${w.area}, ${w.valid} — rain possible later.`:(w?`NEA forecast: ${w.text} in ${w.area}.`:'');
+  let cls='',title,body;
+  if(rad.state==='now'){cls='rain';title='🌧️ Raining now';body='Rain detected within 1 km of this stop.'}
+  else if(rad.state==='soon'){cls='soon';title=`⚠️ Rain in about ${rad.etaMin} min`;body=`Coming from the ${compass(rad.fromDeg)} at ~${Math.round(rad.speedKmh)} km/h.`}
+  else{title='🌤️ Dry';body='No rain within 1 km, and none heading this way in the next 15 min.'}
+  const age=`Radar ${rad.ageMin<=0?'<1':rad.ageMin} min ago`+(rad.frames<3?' (limited history — no motion estimate)':'');
+  return `<div class="verdict ${cls}"><b>${esc(title)}</b>${esc(body)}<div class="sub" style="color:inherit;opacity:.8;margin-top:6px">${esc(age)}</div></div>
+  <div class="card cropcard"><canvas id="crop" width="252" height="252"></canvas><div class="sub">Radar within ~6 km · ring = 1 km</div></div>
+  ${later?`<p class="sub" style="margin:0 4px 8px">${esc(later)}</p>`:''}`;
+}
+const loadLabel={SEA:'Seats',SDA:'Standing',LSD:'Crowded'};
+function etaCell(b){
+  if(!b||b.duration_ms==null)return `<div class="eta na"><b>–</b><small>&nbsp;</small></div>`;
+  const m=mins(b.duration_ms);
+  const live=b.monitored===1;
+  return `<div class="eta"><b>${m<=0?'Arr':m}</b><small><span class="dot ${b.load||''}" title="${loadLabel[b.load]||''}"></span>${live?'live':'sched'}${b.feature==='WAB'?' ♿':''}</small></div>`;
+}
+const numSort=(a,b)=>parseInt(a.no)-parseInt(b.no)||a.no.localeCompare(b.no);
+
+async function renderStop(){
+  if(!current)return;
+  const s=stopInfo(current), favs=store.get('favs',[]), isFav=favs.includes(current);
+  let data=null,err=null;
+  try{
+    const r=await fetch(ARRIVE+encodeURIComponent(current));
+    if(!r.ok)throw new Error(r.status);
+    data=await r.json();
+  }catch(e){err='Could not load bus times. Check the stop number and try again.'}
+  const w=areaFor(s);
+  let rad=null;try{rad=await radarFor(s)}catch{}
+  const svcs=(data&&data.services||[]).slice().sort(numSort);
+  let html=`<div class="card"><div class="stophead"><div><div style="font-weight:700;font-size:18px">${esc(s.name)}</div><div class="sub">${esc(s.road)} <span class="code">· ${esc(s.id)}</span></div></div><button class="star ${isFav?'on':''}" id="fav" aria-label="Save stop">${isFav?'★':'☆'}</button></div></div>`;
+  if(!err)html+=verdict(w,svcs,rad);
+  html+=`<div class="card">`;
+  if(err)html+=`<div class="msg err">${esc(err)}</div>`;
+  else if(!svcs.length)html+=`<div class="msg">No services right now.</div>`;
+  else html+=svcs.map(v=>`<div class="svc"><div class="no">${esc(v.no)}</div><div class="etas">${etaCell(v.next)}${etaCell(v.subsequent)}${etaCell(v.next3)}</div></div>`).join('');
+  html+=`</div>`;
+  $('#view').innerHTML=html;
+  const cv=$('#crop');if(cv&&rad)drawCrop(cv,s,rad.img);
+  $('#upd').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  $('#fav').onclick=()=>{const f=store.get('favs',[]);const i=f.indexOf(current);i>=0?f.splice(i,1):f.unshift(current);store.set('favs',f.slice(0,8));renderFavs();renderStop()};
+}
+function renderFavs(){
+  const f=store.get('favs',[]);
+  $('#favs').innerHTML=f.map(id=>`<button class="chip" data-id="${esc(id)}">★ ${esc(stopInfo(id).name)} · ${esc(id)}</button>`).join('');
+  $('#favs').querySelectorAll('.chip').forEach(b=>b.onclick=()=>select(b.dataset.id));
+}
+async function select(id){
+  current=id;store.set('last',id);
+  $('#view').innerHTML='<div class="msg">Loading…</div>';
+  await renderStop();
+  clearInterval(timer);
+  timer=setInterval(async()=>{if(!document.hidden){await loadForecastIfStale();renderStop()}},20000);
+  window.scrollTo({top:document.getElementById('view').offsetTop-80,behavior:'smooth'});
+}
+let fcAt=0;
+async function loadForecastIfStale(){if(Date.now()-fcAt>5*60000){fcAt=Date.now();await loadForecast()}}
+
+function listStops(el,arr,showDist){
+  el.hidden=false;
+  el.innerHTML=arr.length?arr.map(s=>`<li data-id="${esc(s.id)}"><div><div style="font-weight:600">${esc(s.name)}</div><div class="sub">${esc(s.road)}</div></div><div style="text-align:right"><div class="code">${esc(s.id)}</div>${showDist?`<div class="sub">${s.d<1000?Math.round(s.d)+' m':(s.d/1000).toFixed(1)+' km'}</div>`:''}</div></li>`).join(''):'<li class="msg" style="justify-content:center">No matching stops.</li>';
+  el.querySelectorAll('li[data-id]').forEach(li=>li.onclick=()=>select(li.dataset.id));
+}
+
+// GPS
+$('#locate').onclick=async()=>{
+  const btn=$('#locate');
+  if(!navigator.geolocation){btn.textContent='Location not supported — use Stop number';return}
+  btn.textContent='Locating…';btn.disabled=true;
+  try{
+    const [pos]=await Promise.all([new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:true,timeout:12000,maximumAge:30000})),loadStops()]);
+    const {latitude:la,longitude:lo}=pos.coords;
+    const near=Object.keys(stops).map(id=>{const s=stopInfo(id);s.d=dist(la,lo,s.lat,s.lng);return s}).sort((a,b)=>a.d-b.d).slice(0,6);
+    if(near[0].d>3000){$('#nearby').hidden=true;btn.textContent='You seem to be outside Singapore — try Stop number';}
+    else{listStops($('#nearby'),near,true);btn.textContent='📍 Refresh my location';}
+  }catch(e){
+    btn.textContent=e&&e.code===1?'Location blocked — allow it in settings, or use Stop number':'Could not get location — tap to retry';
+  }
+  btn.disabled=false;
+};
+
+// Number / name search
+$('#form').onsubmit=async e=>{
+  e.preventDefault();
+  const q=$('#q').value.trim();if(!q)return;
+  await loadStops();
+  if(/^\d{5}$/.test(q)){$('#results').hidden=true;return select(q)}
+  const ql=q.toLowerCase();
+  const hits=Object.keys(stops).filter(id=>id.startsWith(q)||stops[id][2].toLowerCase().includes(ql)||stops[id][3].toLowerCase().includes(ql)).slice(0,15).map(stopInfo);
+  listStops($('#results'),hits,false);
+};
+
+// tabs
+function tab(g){
+  $('#tabGps').setAttribute('aria-selected',g);$('#tabNum').setAttribute('aria-selected',!g);
+  $('#paneGps').hidden=!g;$('#paneNum').hidden=g;
+}
+$('#tabGps').onclick=()=>tab(true);$('#tabNum').onclick=()=>tab(false);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&current)renderStop()});
+
+(async()=>{
+  renderFavs();
+  loadStops().then(renderFavs).catch(()=>{});
+  fcAt=Date.now();await loadForecast();
+  const last=store.get('last');
+  if(last){tab(false);$('#q').value=last;select(last)}
+})();
+</script>
+</body>
+</html>
