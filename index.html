@@ -75,6 +75,11 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .maplabel{position:absolute;left:10px;bottom:10px;z-index:500;background:#0f1722c0;color:#fff;font-size:11.5px;padding:4px 9px;border-radius:999px;backdrop-filter:blur(6px)}
 .leaflet-container{font:inherit}
 .me{width:18px;height:18px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 0 0 4px #0b5fff40,0 2px 6px #0005}
+.you{width:14px;height:14px;border-radius:50%;background:#16a34a;border:3px solid #fff;box-shadow:0 0 0 4px #16a34a40,0 2px 6px #0005}
+.stoptip{font-weight:700;font-size:12px;border:0;border-radius:999px;padding:3px 10px;box-shadow:0 2px 8px #0004;color:#0f1722}
+.stoptip:before{display:none}
+.loc{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.loc a{display:inline-flex;align-items:center;gap:5px;text-decoration:none;color:var(--accent);background:var(--chip);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:650}
 .nb{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid #475569;box-shadow:0 1px 3px #0006}
 .leaflet-control-attribution{font-size:10px}
 /* bus list */
@@ -143,7 +148,7 @@ const ARRIVE='https://arrivelah2.busrouter.sg/?id=';
 const STOPS_URL='https://data.busrouter.sg/v1/stops.json';
 const FORECAST_URL='https://api-open.data.gov.sg/v2/real-time/api/two-hr-forecast';
 const RADAR_URL='https://api-open.data.gov.sg/v2/real-time/api/weather-radar-images/70km';
-let stops=null,forecast=null,current=null,timer=null,fcAt=0;
+let stops=null,forecast=null,current=null,timer=null,fcAt=0,userPos=null;
 
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -242,7 +247,10 @@ function updateMap(s,rad){
       if(id===s.id)return;const o=stopInfo(id);if(dist(s.lat,s.lng,o.lat,o.lng)>700)return;
       L.marker([o.lat,o.lng],{icon:L.divIcon({className:'',html:'<div class="nb"></div>',iconSize:[12,12]}),title:o.name}).on('click',()=>select(id)).addTo(mapLayers);
     });
-    L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]}),zIndexOffset:1000,interactive:false}).addTo(mapLayers);
+    if(userPos)L.marker([userPos.lat,userPos.lng],{icon:L.divIcon({className:'',html:'<div class="you"></div>',iconSize:[14,14]}),interactive:false,title:'You'}).addTo(mapLayers);
+    L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]}),zIndexOffset:1000,interactive:false})
+      .bindTooltip(esc(s.name),{permanent:true,direction:'top',offset:[0,-10],className:'stoptip'}).addTo(mapLayers);
+    if(userPos&&dist(s.lat,s.lng,userPos.lat,userPos.lng)<5000)map.fitBounds([[s.lat,s.lng],[userPos.lat,userPos.lng]],{padding:[40,40],maxZoom:16,animate:false});
   }
   const lab=$('#maplabel');
   if(rad&&radar.bbox){
@@ -285,6 +293,14 @@ function etaCell(b){
 }
 const numSort=(a,b)=>parseInt(a.no)-parseInt(b.no)||a.no.localeCompare(b.no);
 
+function locHTML(s){
+  if(s.lat==null)return '';
+  const d=userPos?dist(s.lat,s.lng,userPos.lat,userPos.lng):null;
+  const away=d==null?'':d<1000?`${Math.round(d)} m away`:`${(d/1000).toFixed(1)} km away`;
+  const walk=d!=null&&d<5000?` · ~${Math.max(1,Math.round(d/80))} min walk`:'';
+  const link=`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=walking`;
+  return `<div class="loc"><span class="sub">📍 ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}${away?` · ${away}${walk}`:''}</span><a href="${link}" target="_blank" rel="noopener">Directions ↗</a></div>`;
+}
 async function renderStop(){
   if(!current)return;
   const s=stopInfo(current),favs=store.get('favs',[]),isFav=favs.includes(current);
@@ -295,7 +311,7 @@ async function renderStop(){
   const svcs=(data&&data.services||[]).slice().sort(numSort);
   const soonest=svcs.map(v=>v.next&&v.next.duration_ms!=null?mins(v.next.duration_ms):null).filter(m=>m!=null).sort((a,b)=>a-b)[0];
 
-  $('#stopBox').innerHTML=`<div class="card"><div class="stophead"><div><div class="stopname">${esc(s.name)}</div><div class="sub">${esc(s.road)} <span class="code">· ${esc(s.id)}</span></div></div><button class="star ${isFav?'on':''}" id="fav" aria-label="Save stop">${isFav?'★':'☆'}</button></div></div>`;
+  $('#stopBox').innerHTML=`<div class="card"><div class="stophead"><div><div class="stopname">${esc(s.name)}</div><div class="sub">${esc(s.road)} <span class="code">· ${esc(s.id)}</span></div></div><button class="star ${isFav?'on':''}" id="fav" aria-label="Save stop">${isFav?'★':'☆'}</button></div>${locHTML(s)}</div>`;
   $('#verdictBox').innerHTML=err?'':verdictHTML(w,rad,soonest);
   updateMap(s,rad);
   $('#busBox').innerHTML=`<div class="card">${
@@ -333,7 +349,7 @@ $('#locate').onclick=async()=>{
   btn.textContent='Locating…';btn.disabled=true;
   try{
     const [pos]=await Promise.all([new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:true,timeout:12000,maximumAge:30000})),loadStops()]);
-    const {latitude:la,longitude:lo}=pos.coords;
+    const {latitude:la,longitude:lo}=pos.coords;userPos={lat:la,lng:lo};mapStop=null;
     const near=Object.keys(stops).map(id=>{const s=stopInfo(id);s.d=dist(la,lo,s.lat,s.lng);return s}).sort((a,b)=>a.d-b.d).slice(0,6);
     if(near[0].d>3000){$('#nearby').hidden=true;btn.textContent='You seem to be outside Singapore — try Stop number'}
     else{listStops($('#nearby'),near,true);btn.textContent='📍 Refresh my location'}
